@@ -67,8 +67,7 @@ struct FileBrowserView: View {
                         item: item,
                         isSelected: state.selectedIDs.contains(item.id),
                         theme: theme,
-                        onSelect: { handleClick(item) },
-                        onOpen: { state.openItem(item) }
+                        onTap: { state.handleItemTap(item) }
                     )
                 }
             }
@@ -79,8 +78,7 @@ struct FileBrowserView: View {
                         item: item,
                         isSelected: state.selectedIDs.contains(item.id),
                         theme: theme,
-                        onSelect: { handleClick(item) },
-                        onOpen: { state.openItem(item) }
+                        onTap: { state.handleItemTap(item) }
                     )
                 }
             }
@@ -113,20 +111,13 @@ struct FileBrowserView: View {
         }
         .buttonStyle(.plain)
     }
-
-    private func handleClick(_ item: FileItem) {
-        let flags = NSEvent.modifierFlags
-        let multi = flags.contains(.command) || flags.contains(.shift)
-        state.selectItem(item, multi: multi)
-    }
 }
 
 private struct FileListRow: View {
     let item: FileItem
     let isSelected: Bool
     let theme: AppTheme
-    let onSelect: () -> Void
-    let onOpen: () -> Void
+    let onTap: () -> Void
 
     private var _isHovered = State(initialValue: false)
     private var isHovered: Bool {
@@ -183,8 +174,7 @@ private struct FileListRow: View {
         )
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
-        .onTapGesture(count: 2) { onOpen() }
-        .onTapGesture(count: 1) { onSelect() }
+        .onTapGesture { onTap() }
     }
 }
 
@@ -192,8 +182,7 @@ private struct FileGridCard: View {
     let item: FileItem
     let isSelected: Bool
     let theme: AppTheme
-    let onSelect: () -> Void
-    let onOpen: () -> Void
+    let onTap: () -> Void
 
     private var _isHovered = State(initialValue: false)
     private var isHovered: Bool {
@@ -223,7 +212,6 @@ private struct FileGridCard: View {
         )
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
-        .onTapGesture(count: 2) { onOpen() }
-        .onTapGesture(count: 1) { onSelect() }
+        .onTapGesture { onTap() }
     }
 }

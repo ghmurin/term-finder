@@ -25,7 +25,7 @@ struct FileItem: Identifiable, Hashable {
     }
 
     var icon: NSImage {
-        NSWorkspace.shared.icon(forFile: url.path)
+        IconCache.shared.icon(for: self)
     }
 
     var mediaCategory: MediaCategory {

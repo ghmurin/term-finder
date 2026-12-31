@@ -279,6 +279,7 @@ private struct CommandPresetCard: View {
     let onRun: () -> Void
 
     private var _isHovered = State(initialValue: false)
+    private var _lastTapTime = State(initialValue: 0.0)
     private var isHovered: Bool {
         get { _isHovered.wrappedValue }
         nonmutating set { _isHovered.wrappedValue = newValue }
@@ -303,8 +304,16 @@ private struct CommandPresetCard: View {
         .contentShape(Rectangle())
         .help("单击填入输入框 · 双击直接运行")
         .onHover { isHovered = $0 }
-        .onTapGesture(count: 2) { onRun() }
-        .onTapGesture(count: 1) { onFill() }
+        .onTapGesture {
+            let now = Date.timeIntervalSinceReferenceDate
+            if (now - _lastTapTime.wrappedValue) <= NSEvent.doubleClickInterval {
+                _lastTapTime.wrappedValue = 0
+                onRun()
+            } else {
+                _lastTapTime.wrappedValue = now
+                onFill()
+            }
+        }
     }
 }
 

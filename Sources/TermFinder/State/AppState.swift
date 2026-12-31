@@ -235,6 +235,26 @@ final class AppState {
 
     // MARK: - Selection
 
+    private var lastClickID: URL?
+    private var lastClickTime: TimeInterval = 0
+
+    func handleItemTap(_ item: FileItem) {
+        let flags = NSEvent.modifierFlags
+        let multi = flags.contains(.command) || flags.contains(.shift)
+        let now = Date.timeIntervalSinceReferenceDate
+
+        if !multi && lastClickID == item.id && (now - lastClickTime) <= NSEvent.doubleClickInterval {
+            lastClickID = nil
+            lastClickTime = 0
+            openItem(item)
+            return
+        }
+
+        lastClickID = item.id
+        lastClickTime = now
+        selectItem(item, multi: multi)
+    }
+
     func selectItem(_ item: FileItem, multi: Bool) {
         if multi {
             if selectedIDs.contains(item.id) {
@@ -266,7 +286,7 @@ final class AppState {
         storageTask?.cancel()
         let snapshot = items
         isAnalyzingStorage = true
-        storageTask = Task {
+        storageTask = Task(priority: .background) {
             let (entries, total) = await StorageAnalyzer.analyze(items: snapshot)
             if Task.isCancelled { return }
             self.storageEntries = entries
@@ -281,7 +301,15 @@ final class AppState {
             previewData = nil
             return
         }
-        previewTask = Task {
+
+        // Instant hit from memory cache or immediate smart-actions shell (0ms latency)
+        if let cached = PreviewCache.shared.get(for: single) {
+            self.previewData = cached
+            return
+        }
+
+        self.previewData = PreviewService.instantPreview(for: single)
+        previewTask = Task(priority: .userInitiated) {
             let data = await PreviewService.loadPreview(for: single)
             if Task.isCancelled { return }
             self.previewData = data
