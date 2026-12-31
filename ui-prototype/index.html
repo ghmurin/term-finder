@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TermFinder — macOS UI Prototype</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ultra-subtle custom scrollbars for high immersion */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: transparent; border-radius: 99px; }
+    *:hover::-webkit-scrollbar-thumb { background: rgba(48, 45, 38, 0.14); }
+    .app-shell[data-theme="dark"] *:hover::-webkit-scrollbar-thumb { background: rgba(245, 244, 239, 0.14); }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+      font-size: 13px;
+      user-select: none;
+    }
+
+    .app-shell[data-theme="light"] {
+      --bg-window: #F5F4EF;
+      --bg-sidebar: #F5F4EF;
+      --bg-toolbar: #F5F4EF;
+      --bg-content: #F5F4EF;
+      --bg-dock: #F5F4EF;
+      --bg-card: #FAF9F5;
+      --bg-cli: #F5F4EF;
+      --bg-block: #FAF9F5;
+      --bg-block-header: transparent;
+      --bg-hover: rgba(48, 45, 38, 0.045);
+      --bg-selected: rgba(184, 93, 59, 0.12);
+      --bg-pill: rgba(48, 45, 38, 0.048);
+      --bg-pill-hover: rgba(48, 45, 38, 0.085);
+      --bg-input: #FAF9F5;
+      --border-subtle: transparent;
+      --border-hairline: rgba(48, 45, 38, 0.09);
+      --border-strong: rgba(48, 45, 38, 0.12);
+      --text-primary: #262522;
+      --text-secondary: #62605A;
+      --text-muted: #98958C;
+      --accent: #B85D3B;
+      --accent-soft: rgba(184, 93, 59, 0.11);
+      --green: #4E7C5B;
+      --green-soft: rgba(78, 124, 91, 0.12);
+      --amber: #B07A2E;
+      --amber-soft: rgba(176, 122, 46, 0.12);
+      --red: #B84A42;
+      --red-soft: rgba(184, 74, 66, 0.12);
+      --shadow-block: 0 1px 4px rgba(48, 45, 38, 0.045);
+      --shadow-modal: 0 24px 60px rgba(38, 37, 34, 0.16);
+    }
+
+    .app-shell[data-theme="dark"] {
+      --bg-window: #1D1C1A;
+      --bg-sidebar: #1D1C1A;
+      --bg-toolbar: #1D1C1A;
+      --bg-content: #1D1C1A;
+      --bg-dock: #1D1C1A;
+      --bg-card: #242320;
+      --bg-cli: #1D1C1A;
+      --bg-block: #242320;
+      --bg-block-header: transparent;
+      --bg-hover: rgba(245, 244, 239, 0.055);
+      --bg-selected: rgba(214, 122, 86, 0.18);
+      --bg-pill: rgba(245, 244, 239, 0.06);
+      --bg-pill-hover: rgba(245, 244, 239, 0.10);
+      --bg-input: #242320;
+      --border-subtle: transparent;
+      --border-hairline: rgba(245, 244, 239, 0.09);
+      --border-strong: rgba(245, 244, 239, 0.13);
+      --text-primary: #EFECE6;
+      --text-secondary: #A6A29A;
+      --text-muted: #706D66;
+      --accent: #D67A56;
+      --accent-soft: rgba(214, 122, 86, 0.16);
+      --green: #72A880;
+      --green-soft: rgba(114, 168, 128, 0.15);
+      --amber: #D6A156;
+      --amber-soft: rgba(214, 161, 86, 0.15);
+      --red: #D66B63;
+      --red-soft: rgba(214, 107, 99, 0.15);
+      --shadow-block: 0 2px 8px rgba(0, 0, 0, 0.22);
+      --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      background: var(--bg-window);
+      color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    /* Top Toolbar */
+    .toolbar {
+      height: 50px;
+      min-height: 50px;
+      background: var(--bg-toolbar);
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      gap: 10px;
+    }
+
+    .traffic-lights { display: flex; align-items: center; gap: 8px; margin-right: 8px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot.red { background: #ff5f57; border: 0.5px solid rgba(0,0,0,0.15); }
+    .dot.yellow { background: #febc2e; border: 0.5px solid rgba(0,0,0,0.15); }
+    .dot.green { background: #28c840; border: 0.5px solid rgba(0,0,0,0.15); }
+
+    .nav-group { display: flex; align-items: center; gap: 2px; }
+
+    .icon-btn {
+      height: 28px;
+      min-width: 28px;
+      padding: 0 8px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .icon-btn.active { background: var(--accent-soft); color: var(--accent); }
+    .icon-btn:disabled { opacity: 0.35; cursor: default; }
+
+    .breadcrumbs {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: var(--bg-pill);
+      font-size: 12px;
+      overflow: hidden;
+      white-space: nowrap;
+      flex: 1;
+      max-width: 420px;
+    }
+    .crumb { color: var(--text-secondary); padding: 2px 5px; border-radius: 4px; cursor: pointer; }
+    .crumb:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .crumb.current { color: var(--text-primary); font-weight: 500; }
+    .crumb-sep { color: var(--text-muted); font-size: 11px; }
+
+    .toolbar-spacer { flex: 1; }
+
+    .search-box { position: relative; width: 175px; }
+    .search-box input {
+      width: 100%; height: 28px; padding: 0 10px 0 28px;
+      border-radius: 8px; border: none;
+      background: var(--bg-pill); color: var(--text-primary);
+      font-size: 12px; outline: none;
+      transition: background 0.15s;
+    }
+    .search-box input:focus { background: var(--bg-input); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .search-box svg { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+
+    .segmented { display: inline-flex; background: var(--bg-pill); padding: 2px; border-radius: 7px; gap: 2px; }
+    .segmented button {
+      height: 24px; padding: 0 8px; border: none; border-radius: 5px;
+      background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 12px;
+    }
+    .segmented button.active { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow-block); }
+
+    /* Workspace */
+    .workspace { flex: 1; display: flex; min-height: 0; overflow: hidden; padding: 0 6px 6px; gap: 4px; }
+
+    /* Left Sidebar */
+    .left-sidebar {
+      width: 185px; min-width: 155px;
+      background: var(--bg-sidebar);
+      padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 18px;
+      overflow-y: auto;
+    }
+    .sidebar-section-title { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 10px 4px; }
+    .sidebar-list { display: flex; flex-direction: column; gap: 1px; }
+    .sidebar-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: 7px; cursor: pointer;
+      color: var(--text-primary); font-size: 13px;
+    }
+    .sidebar-item:hover { background: var(--bg-hover); }
+    .sidebar-item.active { background: var(--bg-selected); font-weight: 500; }
+    .sidebar-item .ico { width: 16px; text-align: center; font-size: 14px; }
+
+    /* Center File Pane */
+    .file-pane {
+      flex: 1; min-width: 320px;
+      background: var(--bg-content);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+
+    .file-list-header {
+      display: grid;
+      grid-template-columns: 1fr 112px 76px 76px;
+      padding: 7px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 11px; font-weight: 500; color: var(--text-muted);
+    }
+
+    .file-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 8px 14px;
+    }
+
+    .file-row {
+      display: grid;
+      grid-template-columns: 1fr 112px 76px 76px;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .file-row:hover { background: var(--bg-hover); }
+    .file-row.selected { background: var(--bg-selected); }
+
+    .file-name-cell { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .file-icon { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+    .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 450; }
+    .file-meta { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+    /* Grid View */
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      gap: 8px;
+      padding: 6px 6px;
+    }
+    .grid-card {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 10px 8px; border-radius: 9px; cursor: pointer; text-align: center;
+    }
+    .grid-card:hover { background: var(--bg-hover); }
+    .grid-card.selected { background: var(--bg-selected); }
+    .grid-card .big-ico { font-size: 32px; line-height: 1; }
+    .grid-card .g-name {
+      font-size: 12px; word-break: break-word;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+
+    /* Hidden Files Divider (Crisp, non-ghostly!) */
+    .hidden-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 10px 6px;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .hidden-divider::before,
+    .hidden-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border-hairline);
+    }
+    .hidden-divider:hover {
+      color: var(--text-secondary);
+    }
+    .hidden-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--bg-pill);
+      font-size: 11px;
+    }
+    .dotfile-badge {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-pill);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* Bottom Visual Dock (Storage + Selected Preview) */
+    .dock-resizer {
+      height: 8px;
+      cursor: row-resize;
+      background: transparent;
+      flex-shrink: 0;
+      border-radius: 4px;
+      transition: background 0.15s;
+    }
+    .dock-resizer:hover, .dock-resizer.dragging { background: var(--accent-soft); }
+
+    .visual-dock {
+      height: 232px;
+      min-height: 195px;
+      max-height: 400px;
+      background: var(--bg-dock);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .visual-dock.collapsed {
+      height: 32px !important;
+      min-height: 32px;
+    }
+
+    .dock-header {
+      height: 28px;
+      min-height: 28px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .dock-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 0.95fr 1.35fr;
+      gap: 14px;
+      padding: 4px 12px 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .visual-dock.collapsed .dock-grid { display: none; }
+
+    .dock-card {
+      background: rgba(48, 45, 38, 0.032);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .app-shell[data-theme="dark"] .dock-card {
+      background: rgba(245, 244, 239, 0.035);
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .card-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Storage Bar */
+    .storage-bar {
+      height: 8px;
+      border-radius: 99px;
+      background: var(--bg-pill);
+      display: flex;
+      overflow: hidden;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .storage-seg {
+      height: 100%;
+      border-radius: 99px;
+      cursor: pointer;
+      transition: opacity 0.16s, transform 0.12s;
+      min-width: 6px;
+    }
+    .storage-bar.has-active .storage-seg:not(.active) { opacity: 0.38; }
+    .storage-seg:hover { opacity: 0.92 !important; }
+    .storage-seg.active { opacity: 1; }
+
+    .storage-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .storage-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11.5px;
+    }
+    .storage-item:hover { background: var(--bg-hover); }
+    .storage-item.active { background: var(--bg-selected); }
+    .swatch { width: 8px; height: 8px; border-radius: 3px; flex-shrink: 0; }
+    .s-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+    .s-size { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; color: var(--text-secondary); }
+    .s-pct { font-size: 10.5px; color: var(--text-muted); width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* Inline Visual Preview Card */
+    .preview-body {
+      flex: 1;
+      display: flex;
+      gap: 11px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .preview-visual {
+      width: 138px;
+      min-width: 118px;
+      border-radius: 9px;
+      background: var(--bg-pill);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .video-thumb {
+      width: 100%; height: 100%;
+      background: linear-gradient(145deg, #3A3834 0%, #56524B 55%, #756E64 100%);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .play-circle {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: rgba(245, 244, 239, 0.2);
+      backdrop-filter: blur(8px);
+      color: #FAF9F5;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; padding-left: 2px;
+    }
+    .thumb-tag {
+      position: absolute; right: 7px; bottom: 7px;
+      background: rgba(29, 28, 26, 0.65); color: #FAF9F5;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 10px; padding: 2px 6px; border-radius: 5px;
+    }
+    .image-thumb {
+      width: 100%; height: 100%;
+      background: linear-gradient(135deg, #D9C9B8 0%, #C7B29E 52%, #A68F7B 100%);
+      display: flex; align-items: flex-end; justify-content: flex-start;
+      padding: 8px;
+      color: #FAF9F5; font-size: 11px; font-weight: 500;
+    }
+    .code-preview-box {
+      flex: 1;
+      background: var(--bg-pill);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      overflow-y: auto;
+      white-space: pre-wrap;
+      user-select: text;
+    }
+    .preview-meta-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      gap: 6px;
+    }
+    .meta-kv {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .meta-pair {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+    .meta-k { color: var(--text-muted); font-size: 11px; }
+    .meta-v { color: var(--text-primary); }
+    .preview-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .mini-act-btn {
+      border: none;
+      background: var(--bg-pill);
+      color: var(--text-primary);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .mini-act-btn:hover { background: var(--bg-pill-hover); }
+    .mini-act-btn.primary {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* Status bar */
+    .status-bar {
+      height: 26px; min-height: 26px;
+      padding: 0 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: var(--text-muted);
+      background: var(--bg-content);
+    }
+    .status-bar .hint { display: flex; align-items: center; gap: 10px; }
+    kbd {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 10px; padding: 1px 5px; border-radius: 4px;
+      background: var(--bg-pill); color: var(--text-secondary);
+    }
+
+    /* Right Resizer & CLI Sidebar */
+    .resizer { width: 8px; cursor: col-resize; background: transparent; flex-shrink: 0; border-radius: 4px; transition: background 0.15s; }
+    .resizer:hover, .resizer.dragging { background: var(--accent-soft); }
+
+    .cli-sidebar {
+      width: 390px; min-width: 290px; max-width: 620px;
+      background: var(--bg-cli);
+      display: flex; flex-direction: column; overflow: hidden;
+      padding-right: 6px;
+    }
+    .cli-sidebar.collapsed { display: none; }
+
+    .cli-header {
+      padding: 10px 14px 6px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .cwd-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 8px; border-radius: 6px;
+      background: var(--bg-pill);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px; color: var(--text-primary);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      max-width: 240px;
+    }
+    .cwd-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+
+    .cli-actions {
+      padding: 4px 14px 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .selection-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 10px; border-radius: 8px;
+      background: var(--accent-soft); font-size: 11.5px; color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .selection-bar.empty { display: none; }
+    .selection-bar button {
+      border: none; background: transparent; color: var(--accent);
+      font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 5px; cursor: pointer;
+    }
+    .selection-bar button:hover { background: rgba(184, 93, 59, 0.14); }
+    .quick-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .quick-pill {
+      border: 1px solid var(--border-subtle); background: var(--bg-pill);
+      color: var(--text-secondary);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+    }
+    .quick-pill:hover { background: var(--bg-pill-hover); color: var(--text-primary); border-color: var(--border-strong); }
+
+    /* Command Library & Search in CLI Sidebar */
+    .cmd-lib {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cmd-search-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cmd-search-wrap {
+      position: relative;
+      flex: 1;
+    }
+    .cmd-search-wrap input {
+      width: 100%;
+      height: 28px;
+      padding: 0 10px 0 28px;
+      border-radius: 8px;
+      border: none;
+      background: var(--bg-pill);
+      color: var(--text-primary);
+      font-size: 11.5px;
+      outline: none;
+      transition: background 0.15s;
+    }
+    .cmd-search-wrap input:focus { background: var(--bg-input); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .cmd-search-wrap svg {
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .cmd-cats {
+      display: flex;
+      gap: 3px;
+      overflow-x: auto;
+      padding-bottom: 1px;
+    }
+    .cmd-cat {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cmd-cat:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .cmd-cat.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+    .cmd-lib-drawer {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .cmd-lib-drawer.hidden { display: none; }
+
+    .cmd-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      max-height: 196px;
+      overflow-y: auto;
+    }
+    .cmd-card {
+      background: rgba(48, 45, 38, 0.032);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      min-width: 0;
+      transition: background 0.12s, transform 0.08s;
+    }
+    .app-shell[data-theme="dark"] .cmd-card {
+      background: rgba(245, 244, 239, 0.038);
+    }
+    .cmd-card:hover {
+      background: var(--bg-pill-hover);
+    }
+    .cmd-card:active {
+      transform: scale(0.985);
+    }
+    .cmd-card-title {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cmd-card-code {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .blocks-feed { flex: 1; overflow-y: auto; padding: 6px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .cmd-block {
+      background: rgba(48, 45, 38, 0.032);
+      border-radius: 12px; overflow: hidden;
+    }
+    .app-shell[data-theme="dark"] .cmd-block {
+      background: rgba(245, 244, 239, 0.038);
+    }
+    .block-header {
+      padding: 9px 13px 4px;
+      display: flex; align-items: center; gap: 7px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px;
+    }
+    .block-cwd { color: var(--text-muted); font-size: 10.5px; flex-shrink: 0; }
+    .block-cmd { color: var(--text-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .block-status { font-size: 10px; padding: 1px 6px; border-radius: 99px; flex-shrink: 0; }
+    .block-status.ok { background: var(--green-soft); color: var(--green); }
+    .block-status.err { background: var(--red-soft); color: var(--red); }
+    .block-time { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
+    .block-actions { display: flex; gap: 3px; opacity: 0; transition: opacity 0.12s; }
+    .cmd-block:hover .block-actions { opacity: 1; }
+    .block-act-btn { border: none; background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 11px; padding: 2px 5px; border-radius: 4px; }
+    .block-act-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .block-output {
+      padding: 6px 13px 11px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px; line-height: 1.6; color: var(--text-secondary);
+      white-space: pre-wrap; word-break: break-word; user-select: text;
+    }
+    .out-green { color: var(--green); } .out-amber { color: var(--amber); } .out-red { color: var(--red); } .out-blue { color: var(--accent); } .out-muted { color: var(--text-muted); }
+
+    .composer-wrap { padding: 6px 14px 12px; background: var(--bg-cli); }
+    .composer {
+      background: rgba(48, 45, 38, 0.045);
+      border-radius: 12px; padding: 9px 12px;
+      display: flex; flex-direction: column; gap: 6px;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+    .app-shell[data-theme="dark"] .composer {
+      background: rgba(245, 244, 239, 0.05);
+    }
+    .composer:focus-within {
+      background: var(--bg-input);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .composer-meta { display: flex; align-items: center; justify-content: space-between; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px; color: var(--text-muted); }
+    .composer-row { display: flex; align-items: center; gap: 8px; }
+    .prompt-arrow { color: var(--accent); font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 600; font-size: 13px; }
+    .composer input { flex: 1; border: none; background: transparent; color: var(--text-primary); font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; outline: none; min-width: 0; }
+    .run-btn {
+      border: none; background: var(--accent-soft); color: var(--accent);
+      font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 7px; cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+    .run-btn:hover { background: var(--accent); color: #FAF9F5; }
+
+    /* Quick Look Modal */
+    .ql-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; z-index: 50; }
+    .ql-backdrop.open { display: flex; }
+    .ql-modal { width: 520px; max-width: 90vw; background: var(--bg-block); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow-modal); overflow: hidden; }
+    .ql-head { padding: 11px 15px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+    .ql-body { padding: 16px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; line-height: 1.6; color: var(--text-secondary); white-space: pre-wrap; max-height: 340px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell" data-theme="light">
+    <header class="toolbar">
+      <div class="traffic-lights"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span></div>
+      <div class="nav-group">
+        <button class="icon-btn" id="btnBack" title="后退">←</button>
+        <button class="icon-btn" id="btnUp" title="上一级">↑</button>
+      </div>
+      <div class="breadcrumbs" id="breadcrumbs"></div>
+      <div class="toolbar-spacer"></div>
+      <div class="search-box">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        <input id="searchInput" type="text" placeholder="过滤当前目录..." />
+      </div>
+      <div class="segmented">
+        <button id="viewList">列表</button>
+        <button id="viewGrid" class="active">图标</button>
+      </div>
+      <button class="icon-btn" id="btnTheme" title="切换浅色/深色主题">🌙</button>
+      <button class="icon-btn active" id="btnToggleCli" title="展开/收起命令行边栏">⌘ 命令行</button>
+    </header>
+
+    <div class="workspace">
+      <aside class="left-sidebar">
+        <div>
+          <div class="sidebar-section-title">个人收藏</div>
+          <div class="sidebar-list" id="favoritesList"></div>
+        </div>
+        <div>
+          <div class="sidebar-section-title">常用目录</div>
+          <div class="sidebar-list" id="projectsList"></div>
+        </div>
+      </aside>
+
+      <main class="file-pane">
+        <div class="file-list-header" id="listHeader">
+          <span>名称</span><span>修改时间</span><span>大小</span><span>类型</span>
+        </div>
+        <div class="file-scroll" id="fileContainer"></div>
+
+        <!-- Vertical Resizer for Bottom Visual Dock -->
+        <div class="dock-resizer" id="dockResizer" title="拖动调整下方可视化面板高度"></div>
+
+        <!-- Bottom Visual Dock: Storage + Selected File Preview -->
+        <section class="visual-dock" id="visualDock">
+          <div class="dock-header">
+            <span>目录透视 · 空间占用 &amp; 文件预览</span>
+            <button class="icon-btn" id="btnToggleDock" style="height:22px; font-size:11px;">收起 ▾</button>
+          </div>
+          <div class="dock-grid">
+            <div class="dock-card" id="storageCard"></div>
+            <div class="dock-card" id="previewCard"></div>
+          </div>
+        </section>
+
+        <footer class="status-bar">
+          <span id="statusLeft">0 个项目</span>
+          <div class="hint">
+            <span><kbd>⌘</kbd> 多选</span>
+            <span><kbd>Space</kbd> 大窗预览</span>
+            <span><kbd>⌘K</kbd> 命令行</span>
+          </div>
+        </footer>
+      </main>
+
+      <div class="resizer" id="resizer" title="拖动调整边栏宽度"></div>
+
+      <aside class="cli-sidebar" id="cliSidebar">
+        <div class="cli-header">
+          <div class="cwd-pill">
+            <span class="cwd-dot"></span>
+            <span id="cwdText">~/Downloads</span>
+          </div>
+          <button class="icon-btn" id="btnClearBlocks">清空</button>
+        </div>
+
+        <div class="cli-actions">
+          <div class="cmd-lib">
+            <div class="cmd-search-row">
+              <div class="cmd-search-wrap">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+                </svg>
+                <input id="cmdSearchInput" type="text" placeholder="搜索常用命令…" autocomplete="off" />
+              </div>
+              <button class="icon-btn" id="btnExpandLib" style="height:28px; font-size:11px;" title="展开/收起常用命令库">命令库 ▾</button>
+            </div>
+            <div class="cmd-lib-drawer hidden" id="cmdLibDrawer">
+              <div class="cmd-cats" id="cmdCats"></div>
+              <div class="cmd-cards" id="cmdCards"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="blocks-feed" id="blocksFeed"></div>
+
+        <div class="composer-wrap">
+          <div class="selection-bar empty" id="selectionBar">
+            <span id="selectionText">已选 1 项</span>
+            <button id="btnInsertSelected" title="快捷键 ⌘I">插入路径 ⌘I</button>
+          </div>
+          <div class="composer">
+            <div class="composer-meta">
+              <span id="composerPrompt">zsh · Downloads</span>
+              <span>↵ 执行 · ↑↓ 历史</span>
+            </div>
+            <div class="composer-row">
+              <span class="prompt-arrow">❯</span>
+              <input id="cmdInput" type="text" placeholder="输入命令…" autocomplete="off" />
+              <button class="run-btn" id="btnRun" title="运行命令">↵</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="ql-backdrop" id="qlBackdrop">
+      <div class="ql-modal">
+        <div class="ql-head"><span id="qlTitle">Preview</span><button class="icon-btn" id="qlClose">✕</button></div>
+        <div class="ql-body" id="qlBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PALETTE = ['#C46543', '#D49A4A', '#5F8D6B', '#6B7FA6', '#9A749E', '#7FA6A0'];
+
+    const FS = {
+      '/Users/murin/Downloads': {
+        items: [
+          { name: 'demo-video.mp4', type: 'file', icon: '🎬', modified: '12月29日', size: '86.2 MB', bytes: 86200000, kind: 'MPEG-4 影片', media: 'video', meta: { 时长: '01:42', 分辨率: '1920 × 1080', 编码: 'H.264 / AAC', 码率: '6.8 Mbps' }, actions: [
+            { label: 'ffmpeg 压缩体积', cmd: 'ffmpeg -i demo-video.mp4 -crf 28 demo-small.mp4', primary: true },
+            { label: '提取 MP3', cmd: 'ffmpeg -i demo-video.mp4 -vn -q:a 2 demo-audio.mp3' },
+            { label: '截封面图', cmd: 'ffmpeg -i demo-video.mp4 -ss 00:00:03 -vframes 1 cover.jpg' },
+            { label: '转 GIF', cmd: 'ffmpeg -i demo-video.mp4 -vf "fps=12,scale=640:-1" demo.gif' }
+          ] },
+          { name: 'archive-2026.zip', type: 'file', icon: '📦', modified: '今天 09:30', size: '24.6 MB', bytes: 24600000, kind: 'ZIP 归档', media: 'archive', entries: ['dist/app.bundle.js (12.1 MB)', 'assets/hero@2x.png (8.4 MB)', 'assets/icons/ (3.9 MB)', 'manifest.json (4 KB)'], actions: [
+            { label: '解压到当前目录', cmd: 'unzip archive-2026.zip', primary: true },
+            { label: '解压到同名文件夹', cmd: 'unzip archive-2026.zip -d archive-2026' },
+            { label: '查看归档列表', cmd: 'unzip -l archive-2026.zip' },
+            { label: '校验完整性', cmd: 'unzip -t archive-2026.zip' }
+          ] },
+          { name: 'installer.dmg', type: 'file', icon: '💿', modified: '昨天 16:40', size: '14.8 MB', bytes: 14800000, kind: '磁盘映像', media: 'code', preview: 'Apple Disk Image (UDZO)\n大小: 14.8 MB\n建议: 安装完成后可直接删除以释放空间。', actions: [
+            { label: '挂载映像', cmd: 'hdiutil attach installer.dmg', primary: true },
+            { label: '安全删除', cmd: 'rm -i installer.dmg' }
+          ] },
+          { name: '.DS_Store', type: 'file', hidden: true, icon: '⚙️', modified: '今天 12:47', size: '6 KB', bytes: 6000, kind: '隐藏配置', media: 'code', preview: '[二进制 Finder 视图元数据]\n通常可以安全清理。', actions: [
+            { label: '清理此文件', cmd: 'rm .DS_Store', primary: true }
+          ] },
+          { name: '.localized', type: 'file', hidden: true, icon: '📄', modified: '10月3日', size: '0 B', bytes: 0, kind: '系统标记', media: 'code', preview: 'macOS 本地化目录名称标记文件（空文件）。' },
+        ]
+      },
+      '/Users/murin/Documents/term-finder': {
+        items: [
+          { name: 'Sources', type: 'folder', icon: '📁', modified: '今天 12:50', size: '14.2 KB', bytes: 14200, kind: '文件夹', childrenCount: 4 },
+          { name: 'ui-prototype', type: 'folder', icon: '📁', modified: '今天 13:05', size: '22.4 KB', bytes: 22400, kind: '文件夹', childrenCount: 2 },
+          { name: 'design-notes.png', type: 'file', icon: '🖼️', modified: '昨天 19:05', size: '482 KB', bytes: 482000, kind: 'PNG 图像', media: 'image', meta: { 分辨率: '2560 × 1600', 色彩: 'Display P3', 格式: 'PNG (无损)' }, actions: [
+            { label: '转为 WebP', cmd: 'cwebp -q 85 design-notes.png -o design-notes.webp', primary: true },
+            { label: '缩小 50%', cmd: 'sips -Z 1280 design-notes.png --out design-notes-half.png' },
+            { label: '转 JPG 压缩', cmd: 'sips -s format jpeg -s formatOptions 80 design-notes.png --out design-notes.jpg' },
+            { label: '查看图像信息', cmd: 'sips -g all design-notes.png' }
+          ] },
+          { name: 'Package.swift', type: 'file', icon: '🕊️', modified: '今天 12:48', size: '1.2 KB', bytes: 1200, kind: 'Swift 源码', media: 'code', preview: '// swift-tools-version: 6.0\nimport PackageDescription\n\nlet package = Package(\n    name: "TermFinder",\n    platforms: [.macOS(.v14)],\n    targets: [.executableTarget(name: "TermFinder")]\n)', actions: [
+            { label: '统计行数', cmd: 'wc -l Package.swift', primary: true }
+          ] },
+          { name: 'README.md', type: 'file', icon: '📝', modified: '今天 12:42', size: '2.8 KB', bytes: 2800, kind: 'Markdown', media: 'code', preview: '# TermFinder\n\n原生 macOS 文件管理器 + 目录联动命令行边栏。\n- 隐藏文件分割线分区显示\n- 目录空间占用可视化\n- 选中文件即时预览与路径插入', actions: [
+            { label: '统计字数', cmd: 'wc -w README.md', primary: true }
+          ] },
+          { name: 'build-app.sh', type: 'file', icon: '⚙️', modified: '昨天 22:10', size: '640 B', bytes: 640, kind: 'Shell 脚本', media: 'code', preview: '#!/bin/zsh\nset -e\nswift build -c release\necho "Built TermFinder.app!"', actions: [
+            { label: '赋权并运行', cmd: 'chmod +x build-app.sh && ./build-app.sh', primary: true }
+          ] },
+          { name: '.gitignore', type: 'file', hidden: true, icon: '📄', modified: '今天 12:50', size: '180 B', bytes: 180, kind: '配置文件', media: 'code', preview: '.build/\n.DS_Store\n*.xcuserstate\n.env.local' },
+          { name: '.env.local', type: 'file', hidden: true, icon: '🔑', modified: '今天 12:52', size: '124 B', bytes: 124, kind: '环境变量', media: 'code', preview: 'TERM_FINDER_SHELL=/bin/zsh\nSHOW_HIDDEN_DIVIDER=true' },
+          { name: '.DS_Store', type: 'file', hidden: true, icon: '⚙️', modified: '今天 12:55', size: '6 KB', bytes: 6000, kind: '隐藏配置', media: 'code', preview: '[macOS 目录布局缓存文件]', actions: [
+            { label: '清理此文件', cmd: 'rm .DS_Store', primary: true }
+          ] },
+        ]
+      },
+      '/Users/murin/Documents/term-finder/Sources': {
+        items: [
+          { name: 'TermFinderApp.swift', type: 'file', icon: '🕊️', modified: '今天 12:49', size: '1.8 KB', bytes: 1800, kind: 'Swift 源码', media: 'code', preview: 'import SwiftUI\n\n@main\nstruct TermFinderApp: App {\n    var body: some Scene {\n        WindowGroup { ContentView() }\n    }\n}' },
+          { name: 'FileBrowserView.swift', type: 'file', icon: '🕊️', modified: '今天 12:46', size: '4.1 KB', bytes: 4100, kind: 'Swift 源码', media: 'code', preview: '// 文件列表 + 隐藏文件分割线 + 空间占用可视化' },
+          { name: 'CommandSidebarView.swift', type: 'file', icon: '🕊️', modified: '今天 12:45', size: '5.3 KB', bytes: 5300, kind: 'Swift 源码', media: 'code', preview: '// Warp 风格命令块边栏\n// 自动同步当前目录 & 插入选中文件路径' },
+          { name: 'ShellRunner.swift', type: 'file', icon: '🕊️', modified: '今天 12:40', size: '2.9 KB', bytes: 2900, kind: 'Swift 源码', media: 'code', preview: '// Foundation.Process 调 /bin/zsh 异步流式输出' },
+        ]
+      },
+      '/Users/murin/Documents/term-finder/ui-prototype': {
+        items: [
+          { name: 'index.html', type: 'file', icon: '🌐', modified: '刚刚', size: '21.6 KB', bytes: 21600, kind: 'HTML 文档', media: 'code', preview: '<!-- TermFinder UI 交互原型 -->\n纯 HTML + CSS + JS，零依赖运行。' },
+          { name: 'server.mjs', type: 'file', icon: '🟨', modified: '刚刚', size: '720 B', bytes: 720, kind: 'JavaScript', media: 'code', preview: 'import http from "node:http";\n// 本地零依赖预览服务器' },
+        ]
+      },
+      '/Users/murin/Documents': {
+        items: [
+          { name: 'term-finder', type: 'folder', icon: '📁', modified: '今天 13:05', size: '528 KB', bytes: 528000, kind: '文件夹', childrenCount: 9 },
+          { name: 'llm-wiki', type: 'folder', icon: '📁', modified: '今天 12:47', size: '42.8 MB', bytes: 42800000, kind: '文件夹', childrenCount: 18 },
+          { name: 'YanyunKit', type: 'folder', icon: '📁', modified: '今天 11:10', size: '186 MB', bytes: 186000000, kind: '文件夹', childrenCount: 14 },
+          { name: 'Models', type: 'folder', icon: '📁', modified: '今天 02:31', size: '4.2 GB', bytes: 4200000000, kind: '文件夹', childrenCount: 4 },
+          { name: '.DS_Store', type: 'file', hidden: true, icon: '⚙️', modified: '今天 12:47', size: '18 KB', bytes: 18000, kind: '隐藏配置', media: 'code', preview: '[macOS 目录布局缓存文件]' },
+        ]
+      },
+      '/Users/murin/Desktop': {
+        items: [
+          { name: '截屏 2026-12-31.png', type: 'file', icon: '🖼️', modified: '今天 10:12', size: '1.4 MB', bytes: 1400000, kind: 'PNG 图像', media: 'image', meta: { 分辨率: '2880 × 1800', 色彩: 'Display P3', 格式: 'PNG' } },
+          { name: '灵感草稿.md', type: 'file', icon: '📝', modified: '昨天 23:18', size: '1.1 KB', bytes: 1100, kind: 'Markdown', media: 'code', preview: '- 做一个带命令行边栏的 macOS 文件管理器\n- 隐藏文件用分割线隔开，不虚化\n- 下面做空间可视化 + 选中文件预览' },
+          { name: '.DS_Store', type: 'file', hidden: true, icon: '⚙️', modified: '今天 10:12', size: '6 KB', bytes: 6000, kind: '隐藏配置', media: 'code', preview: '[桌面图标位置缓存]' },
+        ]
+      }
+    };
+
+    const FAVORITES = [
+      { label: '下载', icon: '⬇️', path: '/Users/murin/Downloads' },
+      { label: '文稿', icon: '📄', path: '/Users/murin/Documents' },
+      { label: '桌面', icon: '🖥️', path: '/Users/murin/Desktop' },
+    ];
+
+    const PROJECTS = [
+      { label: 'term-finder', icon: '⚡', path: '/Users/murin/Documents/term-finder' },
+      { label: 'Sources', icon: '🕊️', path: '/Users/murin/Documents/term-finder/Sources' },
+      { label: 'ui-prototype', icon: '🎨', path: '/Users/murin/Documents/term-finder/ui-prototype' },
+    ];
+
+    const CMD_CATS = ['全部', 'Node.js', '查看', '空间清理', '查找', '压缩打包', '系统'];
+    const CMD_LIBRARY = [
+      { title: '安装依赖 (pnpm)', cmd: 'pnpm install', cat: 'Node.js', tags: 'node npm pnpm install 依赖' },
+      { title: '启动开发服务', cmd: 'pnpm dev', cat: 'Node.js', tags: 'node npm pnpm dev server 启动' },
+      { title: '生产构建', cmd: 'pnpm build', cat: 'Node.js', tags: 'node npm pnpm build 打包' },
+      { title: '查看依赖体积', cmd: 'du -sh node_modules', cat: 'Node.js', tags: 'node_modules size 空间 体积' },
+      { title: '清理 node_modules', cmd: 'rm -rf node_modules', cat: 'Node.js', tags: 'node_modules clean 删除 清理' },
+      { title: '查看可用 scripts', cmd: 'node -p "Object.entries(require(\'./package.json\').scripts)"', cat: 'Node.js', tags: 'package.json scripts 脚本' },
+      { title: 'Node / pnpm 版本', cmd: 'node -v && pnpm -v', cat: 'Node.js', tags: 'node version 版本' },
+      { title: '快速运行脚本', cmd: 'node index.mjs', cat: 'Node.js', tags: 'node run js mjs 执行' },
+      { title: '列出全部文件', cmd: 'ls -lah', cat: '查看', tags: 'list hidden 隐藏 详情' },
+      { title: '按体积降序', cmd: 'du -sh * | sort -hr', cat: '空间清理', tags: 'disk size 空间 大小 排序' },
+      { title: '找大文件 (>50M)', cmd: 'find . -type f -size +50M', cat: '空间清理', tags: 'large big 清理 空间' },
+      { title: '清理 .DS_Store', cmd: 'find . -name ".DS_Store" -delete', cat: '空间清理', tags: 'clean 隐藏 垃圾' },
+      { title: '搜文件名', cmd: 'find . -iname "*关键词*"', cat: '查找', tags: 'search file 找文件' },
+      { title: '搜文件内容', cmd: 'grep -rn "关键词" .', cat: '查找', tags: 'search text grep 内容' },
+      { title: '目录树结构', cmd: 'find . -maxdepth 2', cat: '查看', tags: 'tree 结构 层级' },
+      { title: '打包当前目录', cmd: 'zip -r archive.zip . -x "*.DS_Store"', cat: '压缩打包', tags: 'zip 压缩 归档' },
+      { title: '批量解压 ZIP', cmd: 'for f in *.zip; do unzip "$f"; done', cat: '压缩打包', tags: 'unzip 解压' },
+      { title: '在 Finder 打开', cmd: 'open .', cat: '系统', tags: 'finder 打开 窗口' },
+      { title: '复制当前路径', cmd: 'pwd | pbcopy', cat: '系统', tags: 'copy path 路径 剪贴板' },
+      { title: '查看端口占用', cmd: 'lsof -i :4173', cat: '系统', tags: 'port 端口 网络' },
+      { title: '查看磁盘剩余', cmd: 'df -h /', cat: '空间清理', tags: 'disk free 硬盘 剩余' },
+    ];
+
+    let state = {
+      cwd: '/Users/murin/Downloads',
+      historyStack: [],
+      selected: new Set(['demo-video.mp4']),
+      viewMode: 'grid',
+      filter: '',
+      theme: 'light',
+      showHiddenSection: true,
+      dockCollapsed: false,
+      cmdSearch: '',
+      cmdCat: '全部',
+      libExpanded: false,
+      cmdHistory: ['ls -la', 'du -sh *'],
+      cmdHistIdx: -1,
+      blocks: [
+        {
+          id: 1,
+          cwd: '~/Downloads',
+          cmd: 'du -sh *',
+          ok: true,
+          duration: '19ms',
+          html: ` 86M\tdemo-video.mp4\n 25M\tarchive-2026.zip\n 15M\tinstaller.dmg`
+        }
+      ]
+    };
+
+    const shortPath = (p) => p.replace('/Users/murin', '~');
+    const baseName = (p) => p.split('/').filter(Boolean).pop() || '/';
+    const getDir = (p) => FS[p] || { items: [] };
+
+    function formatBytes(b) {
+      if (b >= 1e9) return (b / 1e9).toFixed(1) + ' GB';
+      if (b >= 1e6) return (b / 1e6).toFixed(1) + ' MB';
+      if (b >= 1e3) return (b / 1e3).toFixed(1) + ' KB';
+      return b + ' B';
+    }
+
+    function navigate(path, pushHistory = true) {
+      if (!FS[path]) return;
+      if (pushHistory && state.cwd !== path) state.historyStack.push(state.cwd);
+      state.cwd = path;
+      const firstNormal = FS[path].items.find(i => !i.hidden);
+      state.selected = firstNormal ? new Set([firstNormal.name]) : new Set();
+      state.filter = '';
+      document.getElementById('searchInput').value = '';
+      renderAll();
+    }
+
+    function renderSidebar() {
+      const renderGroup = (elId, list) => {
+        const el = document.getElementById(elId);
+        el.innerHTML = list.map(i => `
+          <div class="sidebar-item ${state.cwd === i.path ? 'active' : ''}" data-path="${i.path}">
+            <span class="ico">${i.icon}</span><span>${i.label}</span>
+          </div>
+        `).join('');
+        el.querySelectorAll('.sidebar-item').forEach(n => n.onclick = () => navigate(n.dataset.path));
+      };
+      renderGroup('favoritesList', FAVORITES);
+      renderGroup('projectsList', PROJECTS);
+    }
+
+    function renderBreadcrumbs() {
+      const bc = document.getElementById('breadcrumbs');
+      const parts = state.cwd.replace('/Users/murin', '~').split('/').filter(Boolean);
+      let acc = '/Users/murin';
+      bc.innerHTML = parts.map((part, idx) => {
+        if (idx > 0) acc += '/' + part;
+        return `${idx > 0 ? '<span class="crumb-sep">›</span>' : ''}<span class="crumb ${idx === parts.length - 1 ? 'current' : ''}" data-path="${acc}">${part}</span>`;
+      }).join('');
+      bc.querySelectorAll('.crumb').forEach(c => c.onclick = () => { if (FS[c.dataset.path]) navigate(c.dataset.path); });
+      document.getElementById('btnBack').disabled = state.historyStack.length === 0;
+      document.getElementById('btnUp').disabled = !FS[state.cwd.split('/').slice(0, -1).join('/')];
+    }
+
+    function renderItemsBlock(items) {
+      if (state.viewMode === 'list') {
+        return items.map(item => `
+          <div class="file-row ${state.selected.has(item.name) ? 'selected' : ''}" data-name="${item.name}">
+            <div class="file-name-cell">
+              <span class="file-icon">${item.icon}</span>
+              <span class="file-name">${item.name}</span>
+              ${item.hidden ? `<span class="dotfile-badge">隐藏</span>` : ''}
+            </div>
+            <span class="file-meta">${item.modified}</span>
+            <span class="file-meta">${item.size}</span>
+            <span class="file-meta">${item.kind}</span>
+          </div>
+        `).join('');
+      }
+      return `<div class="file-grid">${items.map(item => `
+        <div class="grid-card ${state.selected.has(item.name) ? 'selected' : ''}" data-name="${item.name}">
+          <div class="big-ico">${item.icon}</div>
+          <div class="g-name">${item.name}</div>
+        </div>
+      `).join('')}</div>`;
+    }
+
+    function renderFiles() {
+      const dir = getDir(state.cwd);
+      const filtered = dir.items.filter(i => i.name.toLowerCase().includes(state.filter.toLowerCase()));
+      const normalItems = filtered.filter(i => !i.hidden);
+      const hiddenItems = filtered.filter(i => i.hidden);
+
+      document.getElementById('listHeader').style.display = state.viewMode === 'list' ? 'grid' : 'none';
+      const container = document.getElementById('fileContainer');
+
+      let html = renderItemsBlock(normalItems);
+      if (hiddenItems.length > 0) {
+        html += `
+          <div class="hidden-divider" id="hiddenDivider">
+            <span class="hidden-pill">隐藏文件 · ${hiddenItems.length} ${state.showHiddenSection ? '▾' : '▸'}</span>
+          </div>
+        `;
+        if (state.showHiddenSection) {
+          html += renderItemsBlock(hiddenItems);
+        }
+      }
+      container.innerHTML = html;
+
+      const divBtn = document.getElementById('hiddenDivider');
+      if (divBtn) {
+        divBtn.onclick = () => {
+          state.showHiddenSection = !state.showHiddenSection;
+          renderFiles();
+        };
+      }
+
+      container.querySelectorAll('[data-name]').forEach(el => {
+        const name = el.dataset.name;
+        const item = filtered.find(i => i.name === name);
+        el.onclick = (e) => {
+          if (e.metaKey || e.ctrlKey) {
+            state.selected.has(name) ? state.selected.delete(name) : state.selected.add(name);
+          } else {
+            state.selected = new Set([name]);
+          }
+          renderFiles();
+          renderVisualDock();
+          renderCliContext();
+        };
+        el.ondblclick = () => {
+          if (item.type === 'folder') {
+            const next = state.cwd + '/' + item.name;
+            if (FS[next]) navigate(next);
+          } else {
+            openQuickLook(item);
+          }
+        };
+      });
+
+      document.getElementById('statusLeft').textContent =
+        `${normalItems.length} 个常规项 · ${hiddenItems.length} 个隐藏项` +
+        (state.selected.size ? ` · 已选中 ${state.selected.size} 项` : '');
+    }
+
+    function renderVisualDock() {
+      const dir = getDir(state.cwd);
+      const sorted = [...dir.items].sort((a, b) => (b.bytes || 0) - (a.bytes || 0));
+      const totalBytes = sorted.reduce((acc, i) => acc + (i.bytes || 0), 0) || 1;
+
+      // 1. Storage Card
+      const topItems = sorted.slice(0, 5);
+      const segmentsHtml = topItems.map((item, idx) => {
+        const pct = Math.max(2, ((item.bytes || 0) / totalBytes) * 100);
+        const color = PALETTE[idx % PALETTE.length];
+        const isSel = state.selected.has(item.name);
+        return `<div class="storage-seg ${isSel ? 'active' : ''}" data-pick="${item.name}" style="width:${pct}%; background:${color};" title="${item.name} (${item.size})"></div>`;
+      }).join('');
+
+      const listHtml = topItems.map((item, idx) => {
+        const pct = (((item.bytes || 0) / totalBytes) * 100);
+        const pctLabel = pct >= 1 ? `${pct.toFixed(0)}%` : '<1%';
+        const color = PALETTE[idx % PALETTE.length];
+        const isSel = state.selected.has(item.name);
+        return `
+          <div class="storage-item ${isSel ? 'active' : ''}" data-pick="${item.name}">
+            <span class="swatch" style="background:${color};"></span>
+            <span class="s-name">${item.name}</span>
+            <span class="s-size">${item.size}</span>
+            <span class="s-pct">${pctLabel}</span>
+          </div>
+        `;
+      }).join('');
+
+      const storageCard = document.getElementById('storageCard');
+      const hasActiveSeg = topItems.some(i => state.selected.has(i.name));
+      storageCard.innerHTML = `
+        <div class="card-title-row">
+          <span>空间占用分布</span>
+          <span class="card-sub">共 ${formatBytes(totalBytes)}</span>
+        </div>
+        <div class="storage-bar ${hasActiveSeg ? 'has-active' : ''}">${segmentsHtml}</div>
+        <div class="storage-list">${listHtml}</div>
+      `;
+
+      storageCard.querySelectorAll('[data-pick]').forEach(el => {
+        el.onclick = () => {
+          state.selected = new Set([el.dataset.pick]);
+          renderFiles();
+          renderVisualDock();
+          renderCliContext();
+        };
+      });
+
+      // 2. Selected File Visual Preview Card (File-specific smart actions only!)
+      const previewCard = document.getElementById('previewCard');
+      const selectedArr = Array.from(state.selected);
+      const selectedItems = selectedArr.map(n => dir.items.find(i => i.name === n)).filter(Boolean);
+
+      if (selectedItems.length === 0) {
+        previewCard.innerHTML = `
+          <div class="card-title-row"><span>文件预览</span><span class="card-sub">未选中</span></div>
+          <div style="flex:1; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:12px;">
+            点选任意文件或左侧空间色块，在此查看实时预览
+          </div>
+        `;
+        return;
+      }
+
+      // Multi-selection visual summary
+      if (selectedItems.length > 1) {
+        const sumBytes = selectedItems.reduce((s, i) => s + (i.bytes || 0), 0);
+        const quotedNames = selectedItems.map(i => i.name.includes(' ') ? `'${i.name}'` : i.name).join(' ');
+        previewCard.innerHTML = `
+          <div class="card-title-row">
+            <span>📑 已多选 ${selectedItems.length} 个项目</span>
+            <span class="card-sub">合计 ${formatBytes(sumBytes)}</span>
+          </div>
+          <div class="preview-body" style="flex-direction:column; gap:6px;">
+            <div class="code-preview-box">${selectedItems.map(i => `${i.icon} ${i.name.padEnd(22)} ${i.size}`).join('\n')}</div>
+            <div class="preview-actions">
+              <button class="mini-act-btn primary" data-fill="zip -r bundle.zip ${quotedNames}">打包为 ZIP</button>
+              <button class="mini-act-btn" data-fill="rm -i ${quotedNames}">批量删除</button>
+            </div>
+          </div>
+        `;
+        previewCard.querySelectorAll('[data-fill]').forEach(btn => {
+          btn.onclick = () => {
+            const inp = document.getElementById('cmdInput');
+            inp.value = btn.dataset.fill;
+            inp.focus();
+          };
+        });
+        return;
+      }
+
+      const item = selectedItems[0];
+      const renderSmartBtns = (acts = [], includeExpand = true) => {
+        const btns = acts.map(a => `<button class="mini-act-btn ${a.primary ? 'primary' : ''}" data-fill="${a.cmd}">${a.label}</button>`).join('');
+        return btns + (includeExpand ? `<button class="mini-act-btn" id="btnPreviewExpand">大窗预览</button>` : '');
+      };
+
+      let bodyHtml = '';
+      if (item.media === 'video') {
+        const metaRows = Object.entries(item.meta || {}).map(([k, v]) => `<span class="meta-pair"><span class="meta-k">${k}</span><span class="meta-v">${v}</span></span>`).join('');
+        bodyHtml = `
+          <div class="preview-body">
+            <div class="preview-visual">
+              <div class="video-thumb">
+                <div class="play-circle">▶</div>
+                <span class="thumb-tag">${item.meta?.时长 || '00:00'}</span>
+              </div>
+            </div>
+            <div class="preview-meta-col">
+              <div class="meta-kv">${metaRows}</div>
+              <div class="preview-actions">${renderSmartBtns(item.actions, true)}</div>
+            </div>
+          </div>
+        `;
+      } else if (item.media === 'image') {
+        const metaRows = Object.entries(item.meta || {}).map(([k, v]) => `<span class="meta-pair"><span class="meta-k">${k}</span><span class="meta-v">${v}</span></span>`).join('');
+        bodyHtml = `
+          <div class="preview-body">
+            <div class="preview-visual">
+              <div class="image-thumb">${item.name}</div>
+            </div>
+            <div class="preview-meta-col">
+              <div class="meta-kv">${metaRows}</div>
+              <div class="preview-actions">${renderSmartBtns(item.actions, true)}</div>
+            </div>
+          </div>
+        `;
+      } else if (item.media === 'archive') {
+        bodyHtml = `
+          <div class="preview-body" style="flex-direction:column; gap:6px;">
+            <div class="code-preview-box">${(item.entries || []).map(e => '├─ ' + e).join('\n')}</div>
+            <div class="preview-actions">${renderSmartBtns(item.actions, false)}</div>
+          </div>
+        `;
+      } else if (item.type === 'folder') {
+        const subPath = state.cwd + '/' + item.name;
+        const subItems = FS[subPath]?.items || [];
+        bodyHtml = `
+          <div class="preview-body" style="flex-direction:column; gap:6px;">
+            <div class="code-preview-box">${subItems.length ? subItems.map(s => `${s.icon} ${s.name}  (${s.size})`).join('\n') : `包含 ${item.childrenCount || 0} 个项目`}</div>
+            <div class="preview-actions">
+              ${FS[subPath] ? `<button class="mini-act-btn primary" id="btnEnterFolder">进入文件夹</button>` : ''}
+              <button class="mini-act-btn" data-fill="du -sh ${item.name}">统计子目录体积</button>
+            </div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="preview-body" style="flex-direction:column; gap:6px;">
+            <div class="code-preview-box">${(item.preview || `[${item.kind}] ${item.name}`).replace(/</g, '&lt;')}</div>
+            <div class="preview-actions">${renderSmartBtns(item.actions, true)}</div>
+          </div>
+        `;
+      }
+
+      previewCard.innerHTML = `
+        <div class="card-title-row">
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.icon} ${item.name}</span>
+          <span class="card-sub">${item.kind} · ${item.size}</span>
+        </div>
+        ${bodyHtml}
+      `;
+
+      previewCard.querySelectorAll('[data-fill]').forEach(btn => {
+        btn.onclick = () => {
+          const inp = document.getElementById('cmdInput');
+          inp.value = btn.dataset.fill;
+          inp.focus();
+        };
+      });
+      const expandBtn = document.getElementById('btnPreviewExpand');
+      if (expandBtn) expandBtn.onclick = () => openQuickLook(item);
+      const enterBtn = document.getElementById('btnEnterFolder');
+      if (enterBtn) enterBtn.onclick = () => navigate(state.cwd + '/' + item.name);
+    }
+
+    function renderCliContext() {
+      document.getElementById('cwdText').textContent = shortPath(state.cwd);
+      document.getElementById('composerPrompt').textContent = `zsh · ${baseName(state.cwd)}`;
+
+      const selBar = document.getElementById('selectionBar');
+      const selText = document.getElementById('selectionText');
+      const btnInsert = document.getElementById('btnInsertSelected');
+      const arr = Array.from(state.selected);
+
+      if (arr.length > 0) {
+        selBar.classList.remove('empty');
+        selText.textContent = `已选 ${arr.length} 项：${arr.slice(0, 2).join(', ')}${arr.length > 2 ? ' ...' : ''}`;
+        btnInsert.style.display = 'inline-block';
+      } else {
+        selBar.classList.add('empty');
+        selText.textContent = '未选中文件 · 在左侧点击文件可快速引用';
+        btnInsert.style.display = 'none';
+      }
+
+      const catsEl = document.getElementById('cmdCats');
+      catsEl.innerHTML = CMD_CATS.map(c => `<button class="cmd-cat ${state.cmdCat === c ? 'active' : ''}" data-cat="${c}">${c}</button>`).join('');
+      catsEl.querySelectorAll('.cmd-cat').forEach(btn => {
+        btn.onclick = () => { state.cmdCat = btn.dataset.cat; renderCliContext(); };
+      });
+
+      const q = state.cmdSearch.trim().toLowerCase();
+      const matched = CMD_LIBRARY.filter(item => {
+        const catOk = state.cmdCat === '全部' || item.cat === state.cmdCat;
+        const qOk = !q || item.title.toLowerCase().includes(q) || item.cmd.toLowerCase().includes(q) || item.tags.toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+
+      const drawer = document.getElementById('cmdLibDrawer');
+      const cardsEl = document.getElementById('cmdCards');
+      const isExpanded = state.libExpanded || !!q;
+      drawer.classList.toggle('hidden', !isExpanded);
+
+      const expandBtn = document.getElementById('btnExpandLib');
+      expandBtn.classList.toggle('active', isExpanded);
+      expandBtn.textContent = q ? `${matched.length} 条` : (state.libExpanded ? '收起 ▴' : '命令库 ▾');
+
+      if (matched.length === 0) {
+        cardsEl.innerHTML = `<div style="grid-column:1/-1; text-align:center; color:var(--text-muted); padding:10px; font-size:11px;">未找到匹配的常用命令</div>`;
+      } else {
+        cardsEl.innerHTML = matched.map((item) => `
+          <div class="cmd-card" data-fill-cmd="${item.cmd.replace(/"/g, '&quot;')}" title="单击填入输入框 · 双击直接运行">
+            <span class="cmd-card-title">${item.title}</span>
+            <span class="cmd-card-code">${item.cmd}</span>
+          </div>
+        `).join('');
+
+        cardsEl.querySelectorAll('.cmd-card').forEach(card => {
+          card.onclick = () => {
+            const inp = document.getElementById('cmdInput');
+            inp.value = card.dataset.fillCmd;
+            inp.focus();
+          };
+          card.ondblclick = () => {
+            runMockCommand(card.dataset.fillCmd);
+          };
+        });
+      }
+    }
+
+    function renderBlocks() {
+      const feed = document.getElementById('blocksFeed');
+      if (!state.blocks.length) {
+        feed.innerHTML = `<div style="text-align:center; color:var(--text-muted); padding: 36px 12px; font-size:12px;">暂无命令记录</div>`;
+        return;
+      }
+      feed.innerHTML = state.blocks.map(b => `
+        <article class="cmd-block">
+          <div class="block-header">
+            <span class="block-cwd">${baseName(b.cwd)}</span>
+            <span class="block-cmd" title="${b.cmd}">${b.cmd}</span>
+            <div class="block-actions">
+              <button class="block-act-btn" data-rerun="${b.id}" title="重跑">↻</button>
+            </div>
+            <span class="block-time">${b.duration}</span>
+            <span class="block-status ${b.ok ? 'ok' : 'err'}">${b.ok ? '0 ✓' : '1 ✗'}</span>
+          </div>
+          <div class="block-output">${b.html}</div>
+        </article>
+      `).join('');
+      feed.querySelectorAll('[data-rerun]').forEach(btn => {
+        btn.onclick = () => {
+          const blk = state.blocks.find(x => x.id === Number(btn.dataset.rerun));
+          if (blk) runMockCommand(blk.cmd);
+        };
+      });
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function runMockCommand(rawCmd) {
+      const cmd = rawCmd.trim();
+      if (!cmd) return;
+      if (cmd === 'clear') { state.blocks = []; renderBlocks(); return; }
+      state.cmdHistory.push(cmd);
+      state.cmdHistIdx = state.cmdHistory.length;
+      const dir = getDir(state.cwd);
+      let html = '', duration = `${Math.floor(14 + Math.random() * 55)}ms`;
+      if (cmd.startsWith('ls')) {
+        html = dir.items.map(i => `${i.type === 'folder' ? 'drwxr-xr-x' : '-rw-r--r--'}  ${(i.size || '--').padStart(8)}  ${i.type === 'folder' ? `<span class="out-blue">${i.name}/</span>` : i.name}`).join('\n');
+      } else if (cmd === 'pwd') {
+        html = state.cwd;
+      } else if (cmd.startsWith('du')) {
+        html = dir.items.filter(i => !i.hidden).map(i => `${i.size.padStart(8)}\t${i.name}`).join('\n');
+      } else if (cmd.startsWith('ffmpeg')) {
+        duration = '1.82s';
+        html = `Input #0, mov,mp4: demo-video.mp4 (86.2 MB)\n<span class="out-green">✓ 输出 demo-small.mp4 (21.4 MB · 节省 75%)</span>`;
+      } else {
+        html = `<span class="out-muted">[UI 原型模拟输出]</span>\n$ ${cmd}`;
+      }
+      state.blocks.push({ id: Date.now(), cwd: shortPath(state.cwd), cmd, ok: true, duration, html });
+      renderBlocks();
+    }
+
+    function openQuickLook(item) {
+      document.getElementById('qlTitle').textContent = `${item.icon} ${item.name}`;
+      document.getElementById('qlBody').textContent = item.preview || (item.entries ? item.entries.join('\n') : `[${item.kind}] ${item.name}\n修改时间: ${item.modified}\n大小: ${item.size}`);
+      document.getElementById('qlBackdrop').classList.add('open');
+    }
+
+    function renderAll() {
+      renderSidebar();
+      renderBreadcrumbs();
+      renderFiles();
+      renderVisualDock();
+      renderCliContext();
+      renderBlocks();
+    }
+
+    document.getElementById('btnBack').onclick = () => { const p = state.historyStack.pop(); if (p) navigate(p, false); };
+    document.getElementById('btnUp').onclick = () => { const p = state.cwd.split('/').slice(0, -1).join('/'); if (FS[p]) navigate(p); };
+    document.getElementById('searchInput').oninput = (e) => { state.filter = e.target.value; renderFiles(); };
+    document.getElementById('viewList').onclick = () => { state.viewMode = 'list'; document.getElementById('viewList').classList.add('active'); document.getElementById('viewGrid').classList.remove('active'); renderFiles(); };
+    document.getElementById('viewGrid').onclick = () => { state.viewMode = 'grid'; document.getElementById('viewGrid').classList.add('active'); document.getElementById('viewList').classList.remove('active'); renderFiles(); };
+    document.getElementById('btnTheme').onclick = (e) => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      document.getElementById('appShell').dataset.theme = state.theme;
+      e.target.textContent = state.theme === 'dark' ? '☀️' : '🌙';
+    };
+    document.getElementById('btnToggleCli').onclick = (e) => {
+      const cli = document.getElementById('cliSidebar'), res = document.getElementById('resizer');
+      const col = cli.classList.toggle('collapsed');
+      res.style.display = col ? 'none' : 'block';
+      e.target.classList.toggle('active', !col);
+    };
+    document.getElementById('btnToggleDock').onclick = (e) => {
+      state.dockCollapsed = !state.dockCollapsed;
+      document.getElementById('visualDock').classList.toggle('collapsed', state.dockCollapsed);
+      e.target.textContent = state.dockCollapsed ? '展开 ▴' : '收起 ▾';
+    };
+    document.getElementById('btnClearBlocks').onclick = () => { state.blocks = []; renderBlocks(); };
+    document.getElementById('cmdSearchInput').oninput = (e) => { state.cmdSearch = e.target.value; renderCliContext(); };
+    document.getElementById('cmdSearchInput').onfocus = () => { if (!state.libExpanded) { state.libExpanded = true; renderCliContext(); } };
+    document.getElementById('btnExpandLib').onclick = () => {
+      state.libExpanded = !state.libExpanded;
+      if (!state.libExpanded) { state.cmdSearch = ''; document.getElementById('cmdSearchInput').value = ''; }
+      renderCliContext();
+    };
+    document.getElementById('btnInsertSelected').onclick = () => {
+      const inp = document.getElementById('cmdInput');
+      const quoted = Array.from(state.selected).map(f => f.includes(' ') ? `'${f}'` : f).join(' ');
+      inp.value = (inp.value ? inp.value + ' ' : '') + quoted;
+      inp.focus();
+    };
+
+    const cmdInput = document.getElementById('cmdInput');
+    document.getElementById('btnRun').onclick = () => { runMockCommand(cmdInput.value); cmdInput.value = ''; };
+    cmdInput.onkeydown = (e) => {
+      if (e.key === 'Enter') { runMockCommand(cmdInput.value); cmdInput.value = ''; }
+      else if (e.key === 'ArrowUp' && state.cmdHistory.length) {
+        state.cmdHistIdx = state.cmdHistIdx <= 0 ? 0 : state.cmdHistIdx - 1;
+        cmdInput.value = state.cmdHistory[state.cmdHistIdx];
+      } else if (e.key === 'ArrowDown') {
+        if (state.cmdHistIdx < state.cmdHistory.length - 1) { state.cmdHistIdx++; cmdInput.value = state.cmdHistory[state.cmdHistIdx]; }
+        else { state.cmdHistIdx = state.cmdHistory.length; cmdInput.value = ''; }
+      }
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdInput.focus(); }
+      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        if (state.selected.size > 0) document.getElementById('btnInsertSelected').click();
+      }
+      else if (e.key === 'Escape') document.getElementById('qlBackdrop').classList.remove('open');
+      else if (e.code === 'Space' && document.activeElement?.tagName !== 'INPUT') {
+        e.preventDefault();
+        const bd = document.getElementById('qlBackdrop');
+        if (bd.classList.contains('open')) bd.classList.remove('open');
+        else if (state.selected.size) {
+          const it = getDir(state.cwd).items.find(i => i.name === Array.from(state.selected)[0]);
+          if (it) openQuickLook(it);
+        }
+      }
+    });
+    document.getElementById('qlClose').onclick = () => document.getElementById('qlBackdrop').classList.remove('open');
+    document.getElementById('qlBackdrop').onclick = (e) => { if (e.target.id === 'qlBackdrop') e.target.classList.remove('open'); };
+
+    // Horizontal CLI Resizer
+    const resizer = document.getElementById('resizer'), cliSidebar = document.getElementById('cliSidebar');
+    let dragX = false;
+    resizer.onmousedown = () => { dragX = true; resizer.classList.add('dragging'); };
+
+    // Vertical Dock Resizer
+    const dockResizer = document.getElementById('dockResizer'), visualDock = document.getElementById('visualDock');
+    let dragY = false;
+    dockResizer.onmousedown = () => { if (!state.dockCollapsed) { dragY = true; dockResizer.classList.add('dragging'); } };
+
+    window.addEventListener('mousemove', (e) => {
+      if (dragX) cliSidebar.style.width = Math.min(620, Math.max(290, window.innerWidth - e.clientX)) + 'px';
+      if (dragY) {
+        const bottom = window.innerHeight - 26;
+        visualDock.style.height = Math.min(420, Math.max(165, bottom - e.clientY)) + 'px';
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      dragX = false; resizer.classList.remove('dragging');
+      dragY = false; dockResizer.classList.remove('dragging');
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
